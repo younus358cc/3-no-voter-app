@@ -1,0 +1,6 @@
+{
+  "name": "ওয়ার্ড ৩",
+  "description": "৩ নং ওয়ার্ড মেম্বার নির্বাচনের ভোটার অনুসন্ধান, স্বেচ্ছাসেবক সমন্বয় ও ক্যাম্পেইন অ্যানালিটিক্স অ্যাপ।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

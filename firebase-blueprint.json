@@ -1,0 +1,154 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated campaign team member profile and RBAC role assignment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "email": { "type": "string", "description": "Verified Google account email." },
+        "displayName": { "type": "string", "description": "Full display name." },
+        "phone": { "type": "string", "description": "Optional phone number." },
+        "role": { "type": "string", "enum": ["ADMIN", "COORDINATOR", "VOLUNTEER"], "description": "Assigned RBAC role." },
+        "assignedCenter": { "type": "string", "description": "Optional polling center assigned to coordinator or volunteer." },
+        "assignedPara": { "type": "string", "description": "Optional para or mahalla assigned." },
+        "active": { "type": "boolean", "description": "Whether account is active in the campaign." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "email", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "Voter": {
+      "title": "Voter",
+      "description": "Masked voter lookup and campaign segmentation record for Ward No. 3.",
+      "type": "object",
+      "properties": {
+        "campaignId": { "type": "string", "description": "Campaign workspace identifier (ward-3)." },
+        "serialNo": { "type": "integer", "description": "Voter serial number." },
+        "voterNo": { "type": "string", "description": "Electoral voter number." },
+        "fullName": { "type": "string", "description": "Voter full name in Bangla or English." },
+        "fatherOrHusbandName": { "type": "string", "description": "Father or husband name." },
+        "motherName": { "type": "string", "description": "Optional mother name." },
+        "para": { "type": "string", "description": "Para or mahalla name." },
+        "houseName": { "type": "string", "description": "Bari or house name." },
+        "householdKey": { "type": "string", "description": "Normalized para and house key for grouping household members." },
+        "pollingCenter": { "type": "string", "description": "Assigned polling center name." },
+        "boothNo": { "type": "string", "description": "Booth number within polling center." },
+        "gender": { "type": "string", "enum": ["MALE", "FEMALE", "OTHER"] },
+        "age": { "type": "integer", "description": "Voter age in years." },
+        "ageGroup": { "type": "string", "enum": ["YOUTH_18_25", "ADULT_26_40", "MIDDLE_41_60", "SENIOR_60_PLUS"] },
+        "supportStatus": { "type": "string", "enum": ["CONFIRMED", "LIKELY", "UNDECIDED", "AWAY"] },
+        "verified": { "type": "boolean", "description": "Whether field team verified voter entry." },
+        "followUpNote": { "type": "string", "description": "Optional field follow-up note." },
+        "maskedNid": { "type": "string", "description": "Masked NID safe for non-PII lookup." },
+        "maskedPhone": { "type": "string", "description": "Masked phone safe for volunteer lookup." },
+        "assignedVolunteerId": { "type": "string", "description": "Optional volunteer record ID." },
+        "createdByUid": { "type": "string", "description": "UID of admin who created or imported record." },
+        "updatedByUid": { "type": "string", "description": "UID of last team member who updated record." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "campaignId", "serialNo", "voterNo", "fullName", "fatherOrHusbandName",
+        "para", "houseName", "householdKey", "pollingCenter", "boothNo",
+        "gender", "age", "ageGroup", "supportStatus", "verified",
+        "createdByUid", "updatedByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "VoterPrivatePii": {
+      "title": "VoterPrivatePii",
+      "description": "Isolated sensitive PII fields accessible strictly to Admin and Coordinator roles.",
+      "type": "object",
+      "properties": {
+        "rawNid": { "type": "string", "description": "Full or unmasked NID (anonymized for sample data)." },
+        "rawDob": { "type": "string", "description": "Date of birth string." },
+        "fullPhone": { "type": "string", "description": "Full mobile number." },
+        "fullAddress": { "type": "string", "description": "Detailed holding or road address." },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["createdByUid", "createdAt", "updatedAt"]
+    },
+    "Volunteer": {
+      "title": "Volunteer",
+      "description": "Volunteer or polling agent assignment and outreach coverage tracking.",
+      "type": "object",
+      "properties": {
+        "campaignId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "phone": { "type": "string" },
+        "roleTitle": { "type": "string" },
+        "assignedCenter": { "type": "string" },
+        "assignedPara": { "type": "string" },
+        "targetVoters": { "type": "integer" },
+        "coveredVoters": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "STANDBY", "OFFLINE"] },
+        "userId": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "campaignId", "fullName", "phone", "roleTitle", "assignedCenter",
+        "assignedPara", "targetVoters", "coveredVoters", "status",
+        "createdByUid", "createdAt", "updatedAt"
+      ]
+    },
+    "VoterStatusOverlay": {
+      "title": "VoterStatusOverlay",
+      "description": "Lightweight non-PII campaign status, verification, and follow-up note overlay for bundled Ward 3 voters.",
+      "type": "object",
+      "properties": {
+        "campaignId": { "type": "string" },
+        "supportStatus": { "type": "string", "enum": ["CONFIRMED", "LIKELY", "UNDECIDED", "AWAY"] },
+        "verified": { "type": "boolean" },
+        "followUpNote": { "type": "string" },
+        "updatedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["campaignId", "supportStatus", "verified", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable audit trail for CSV imports, slip exports, role changes, and voter updates.",
+      "type": "object",
+      "properties": {
+        "campaignId": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "actionType": { "type": "string", "enum": ["IMPORT_CSV", "EXPORT_CSV", "PRINT_SLIP", "STATUS_UPDATE", "ROLE_UPDATE", "SAMPLE_SEED", "VOLUNTEER_UPDATE"] },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["campaignId", "actorUid", "actorName", "actionType", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Campaign team member profiles and role-based access control."
+    },
+    "/voters/{voterId}": {
+      "schema": { "$ref": "#/entities/Voter" },
+      "description": "Ward 3 voter lookup records with masked PII fields."
+    },
+    "/voters/{voterId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/VoterPrivatePii" },
+      "description": "Sensitive voter PII isolated from Volunteer access."
+    },
+    "/voter_statuses/{voterId}": {
+      "schema": { "$ref": "#/entities/VoterStatusOverlay" },
+      "description": "Non-PII campaign support status and follow-up note overlays for Ward 3 voters."
+    },
+    "/volunteers/{volunteerId}": {
+      "schema": { "$ref": "#/entities/Volunteer" },
+      "description": "Polling agents and volunteers assigned to paras and centers."
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Immutable campaign audit logs readable by Admins only."
+    }
+  }
+}

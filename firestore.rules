@@ -1,0 +1,327 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && ('email' in request.auth.token)
+        && ('email_verified' in request.auth.token)
+        && request.auth.token.email == 'ayounus358cc@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function hasUserDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    function isActiveUser() {
+      return hasUserDoc() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
+    }
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isActiveUser() && userRole() == 'ADMIN');
+    }
+    function isCoordinator() {
+      return isActiveUser() && userRole() == 'COORDINATOR';
+    }
+    function isVolunteer() {
+      return isActiveUser() && userRole() == 'VOLUNTEER';
+    }
+    function isTeamMember() {
+      return isAdmin() || isCoordinator() || isVolunteer();
+    }
+
+    // --- Schema Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && data.role in ['ADMIN', 'COORDINATOR', 'VOLUNTEER']
+        && (!('assignedCenter' in data) || (data.assignedCenter is string && data.assignedCenter.size() <= 160))
+        && (!('assignedPara' in data) || (data.assignedPara is string && data.assignedPara.size() <= 120))
+        && data.active is bool
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVoter(data) {
+      return data.campaignId == 'ward-3'
+        && data.serialNo is int && data.serialNo >= 1 && data.serialNo <= 999999
+        && data.voterNo is string && data.voterNo.size() >= 1 && data.voterNo.size() <= 40
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.fatherOrHusbandName is string && data.fatherOrHusbandName.size() <= 120
+        && (!('motherName' in data) || (data.motherName is string && data.motherName.size() <= 120))
+        && data.para is string && data.para.size() >= 1 && data.para.size() <= 120
+        && data.houseName is string && data.houseName.size() >= 1 && data.houseName.size() <= 120
+        && data.householdKey is string && data.householdKey.size() >= 1 && data.householdKey.size() <= 260
+        && data.pollingCenter is string && data.pollingCenter.size() >= 1 && data.pollingCenter.size() <= 160
+        && data.boothNo is string && data.boothNo.size() >= 1 && data.boothNo.size() <= 40
+        && data.gender in ['MALE', 'FEMALE', 'OTHER']
+        && data.age is int && data.age >= 18 && data.age <= 130
+        && data.ageGroup in ['YOUTH_18_25', 'ADULT_26_40', 'MIDDLE_41_60', 'SENIOR_60_PLUS']
+        && data.supportStatus in ['CONFIRMED', 'LIKELY', 'UNDECIDED', 'AWAY']
+        && data.verified is bool
+        && (!('followUpNote' in data) || (data.followUpNote is string && data.followUpNote.size() <= 500))
+        && (!('maskedNid' in data) || (data.maskedNid is string && data.maskedNid.size() <= 30))
+        && (!('maskedPhone' in data) || (data.maskedPhone is string && data.maskedPhone.size() <= 30))
+        && (!('assignedVolunteerId' in data) || (data.assignedVolunteerId is string && data.assignedVolunteerId.size() <= 128))
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVoterPii(data) {
+      return (!('rawNid' in data) || (data.rawNid is string && data.rawNid.size() <= 30))
+        && (!('rawDob' in data) || (data.rawDob is string && data.rawDob.size() <= 30))
+        && (!('fullPhone' in data) || (data.fullPhone is string && data.fullPhone.size() <= 30))
+        && (!('fullAddress' in data) || (data.fullAddress is string && data.fullAddress.size() <= 240))
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVolunteer(data) {
+      return data.campaignId == 'ward-3'
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.phone is string && data.phone.size() <= 30
+        && data.roleTitle is string && data.roleTitle.size() >= 1 && data.roleTitle.size() <= 80
+        && data.assignedCenter is string && data.assignedCenter.size() >= 1 && data.assignedCenter.size() <= 160
+        && data.assignedPara is string && data.assignedPara.size() >= 1 && data.assignedPara.size() <= 120
+        && data.targetVoters is int && data.targetVoters >= 0 && data.targetVoters <= 50000
+        && data.coveredVoters is int && data.coveredVoters >= 0 && data.coveredVoters <= 50000
+        && data.status in ['ACTIVE', 'STANDBY', 'OFFLINE']
+        && (!('userId' in data) || (data.userId is string && data.userId.size() <= 128))
+        && data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidVoterStatusOverlay(data) {
+      return data.campaignId == 'ward-3'
+        && data.supportStatus in ['CONFIRMED', 'LIKELY', 'UNDECIDED', 'AWAY']
+        && data.verified is bool
+        && (!('followUpNote' in data) || (data.followUpNote is string && data.followUpNote.size() <= 500))
+        && data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidActivityLog(data) {
+      return data.campaignId == 'ward-3'
+        && data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.actionType in ['IMPORT_CSV', 'EXPORT_CSV', 'PRINT_SLIP', 'STATUS_UPDATE', 'ROLE_UPDATE', 'SAMPLE_SEED', 'VOLUNTEER_UPDATE']
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+        && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. User profiles & RBAC
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && incoming().userId == request.auth.uid
+        && incoming().keys().hasAll(['userId', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'email', 'displayName', 'phone', 'role', 'assignedCenter', 'assignedPara', 'active', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming())
+        && (isBootstrappedAdmin() || (incoming().role == 'VOLUNTEER' && incoming().active == true));
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'role', 'assignedCenter', 'assignedPara', 'active', 'updatedAt'])) ||
+          (request.auth.uid == userId
+            && incoming().role == existing().role
+            && incoming().active == existing().active
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+
+    // 2. Voters (masked fields safe for campaign team lookup)
+    match /voters/{voterId} {
+      allow get: if isValidId(voterId) && isTeamMember();
+      allow list: if isTeamMember() && resource.data.campaignId == 'ward-3';
+
+      allow create: if isValidId(voterId)
+        && isValidVoter(incoming())
+        && incoming().keys().hasAll([
+          'campaignId', 'serialNo', 'voterNo', 'fullName', 'fatherOrHusbandName',
+          'para', 'houseName', 'householdKey', 'pollingCenter', 'boothNo',
+          'gender', 'age', 'ageGroup', 'supportStatus', 'verified',
+          'createdByUid', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'campaignId', 'serialNo', 'voterNo', 'fullName', 'fatherOrHusbandName',
+          'motherName', 'para', 'houseName', 'householdKey', 'pollingCenter', 'boothNo',
+          'gender', 'age', 'ageGroup', 'supportStatus', 'verified',
+          'followUpNote', 'maskedNid', 'maskedPhone', 'assignedVolunteerId',
+          'createdByUid', 'updatedByUid', 'createdAt', 'updatedAt'
+        ])
+        && isAdmin()
+        && incoming().createdByUid == request.auth.uid
+        && incoming().updatedByUid == request.auth.uid;
+
+      allow update: if isValidId(voterId)
+        && isValidVoter(incoming())
+        && incoming().campaignId == existing().campaignId
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedByUid == request.auth.uid
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'serialNo', 'voterNo', 'fullName', 'fatherOrHusbandName', 'motherName',
+            'para', 'houseName', 'householdKey', 'pollingCenter', 'boothNo',
+            'gender', 'age', 'ageGroup', 'supportStatus', 'verified',
+            'followUpNote', 'maskedNid', 'maskedPhone', 'assignedVolunteerId',
+            'updatedByUid', 'updatedAt'
+          ])) ||
+          (isCoordinator() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'supportStatus', 'verified', 'followUpNote', 'assignedVolunteerId',
+            'updatedByUid', 'updatedAt'
+          ])) ||
+          (isVolunteer() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'supportStatus', 'followUpNote', 'updatedByUid', 'updatedAt'
+          ]))
+        );
+
+      allow delete: if isValidId(voterId) && isAdmin();
+
+      // Isolated sensitive PII subcollection (blocked for Volunteers)
+      match /private/{docId} {
+        allow get: if isValidId(voterId) && docId == 'pii' && (isAdmin() || isCoordinator());
+        allow list: if false;
+
+        allow create: if isValidId(voterId)
+          && docId == 'pii'
+          && isValidVoterPii(incoming())
+          && incoming().keys().hasAll(['createdByUid', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['rawNid', 'rawDob', 'fullPhone', 'fullAddress', 'createdByUid', 'createdAt', 'updatedAt'])
+          && isAdmin()
+          && incoming().createdByUid == request.auth.uid;
+
+        allow update: if isValidId(voterId)
+          && docId == 'pii'
+          && isValidVoterPii(incoming())
+          && incoming().createdByUid == existing().createdByUid
+          && incoming().createdAt == existing().createdAt
+          && isAdmin()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['rawNid', 'rawDob', 'fullPhone', 'fullAddress', 'updatedAt']);
+
+        allow delete: if isValidId(voterId) && docId == 'pii' && isAdmin();
+      }
+    }
+
+    // 2b. Lightweight status & note overlays for bundled Ward 3 voters (zero PII)
+    match /voter_statuses/{voterId} {
+      allow get: if isValidId(voterId) && isTeamMember();
+      allow list: if isTeamMember() && resource.data.campaignId == 'ward-3';
+
+      allow create: if isValidId(voterId)
+        && isValidVoterStatusOverlay(incoming())
+        && incoming().keys().hasAll(['campaignId', 'supportStatus', 'verified', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['campaignId', 'supportStatus', 'verified', 'followUpNote', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && isTeamMember()
+        && incoming().updatedByUid == request.auth.uid
+        && (isAdmin() || isCoordinator() || incoming().verified == false);
+
+      allow update: if isValidId(voterId)
+        && isValidVoterStatusOverlay(incoming())
+        && incoming().campaignId == existing().campaignId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedByUid == request.auth.uid
+        && (
+          ((isAdmin() || isCoordinator()) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'supportStatus', 'verified', 'followUpNote', 'updatedByUid', 'updatedAt'
+          ])) ||
+          (isVolunteer() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'supportStatus', 'followUpNote', 'updatedByUid', 'updatedAt'
+          ]))
+        );
+
+      allow delete: if isValidId(voterId) && isAdmin();
+    }
+
+    // 3. Volunteers & Polling Agents
+    match /volunteers/{volunteerId} {
+      allow get: if isValidId(volunteerId) && isTeamMember();
+      allow list: if isTeamMember() && resource.data.campaignId == 'ward-3';
+
+      allow create: if isValidId(volunteerId)
+        && isValidVolunteer(incoming())
+        && incoming().keys().hasAll([
+          'campaignId', 'fullName', 'phone', 'roleTitle', 'assignedCenter',
+          'assignedPara', 'targetVoters', 'coveredVoters', 'status',
+          'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'campaignId', 'fullName', 'phone', 'roleTitle', 'assignedCenter',
+          'assignedPara', 'targetVoters', 'coveredVoters', 'status',
+          'userId', 'createdByUid', 'createdAt', 'updatedAt'
+        ])
+        && (isAdmin() || isCoordinator())
+        && incoming().createdByUid == request.auth.uid;
+
+      allow update: if isValidId(volunteerId)
+        && isValidVolunteer(incoming())
+        && incoming().campaignId == existing().campaignId
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          ((isAdmin() || isCoordinator()) && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'phone', 'roleTitle', 'assignedCenter', 'assignedPara',
+            'targetVoters', 'coveredVoters', 'status', 'userId', 'updatedAt'
+          ])) ||
+          (isVolunteer()
+            && 'userId' in existing()
+            && existing().userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['coveredVoters', 'status', 'phone', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(volunteerId) && isAdmin();
+    }
+
+    // 4. Immutable Activity & Audit Logs
+    match /activity_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin() && resource.data.campaignId == 'ward-3';
+
+      allow create: if isValidId(logId)
+        && isValidActivityLog(incoming())
+        && incoming().keys().hasAll(['campaignId', 'actorUid', 'actorName', 'actionType', 'summary', 'createdAt'])
+        && incoming().keys().hasOnly(['campaignId', 'actorUid', 'actorName', 'actionType', 'summary', 'createdAt'])
+        && isTeamMember()
+        && incoming().actorUid == request.auth.uid;
+
+      allow update, delete: if false;
+    }
+  }
+}
